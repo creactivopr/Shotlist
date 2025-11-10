@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shot List Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: system-ui, -apple-system, sans-serif; 
+            background: #f3f4f6;
+            padding-bottom: 80px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { 
+            text-align: center; 
+            padding: 40px 20px; 
+            background: linear-gradient(135deg, #10b981, #3b82f6); 
+            color: white; 
+            border-radius: 12px; 
+            margin-bottom: 30px; 
+        }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        .header p { font-size: 1.2rem; margin-top: 8px; opacity: 0.95; }
+        .upload-zone {
+            border: 3px dashed #d1d5db;
+            border-radius: 12px;
+            padding: 60px 40px;
+            text-align: center;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 20px 0;
+        }
+        .upload-zone:hover {
+            border-color: #10b981;
+            background: #f0fdf4;
+        }
+        .upload-zone.dragover {
+            border-color: #10b981;
+            background: #ecfdf5;
+        }
+        .upload-icon {
+            font-size: 4rem;
+            margin-bottom: 16px;
+        }
+        .pdf-preview {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin: 20px 0;
+            border: 2px solid #10b981;
+        }
+        .pdf-info {
+            background: #f0fdf4;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 12px 0;
+        }
+        .section-title { 
+            font-size: 1.8rem; 
+            font-weight: bold; 
+            color: #1f2937; 
+            margin: 30px 0 20px 0; 
+        }
+        .video-list {
+            background: white;
+            border-radius: 12px;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .video-item {
+            padding: 20px 24px;
+            border-bottom: 1px solid #e5e7eb;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .video-item:hover {
+            background: #f9fafb;
+        }
+        .video-number { font-weight: bold; color: #6b7280; font-size: 1rem; min-width: 30px; }
+        .video-title { color: #1f2937; font-size: 1rem; flex:1; line-height:1.4; }
+        .btn { 
+            width: 100%; 
+            padding: 12px; 
+            background: #10b981; 
+            color: white; 
+            border: none; 
+            border-radius: 8px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            font-size: 1rem;
+            transition: background 0.2s;
+        }
+        .btn:hover { background: #059669; }
+        .btn-secondary { background: #6b7280; width: auto; padding: 12px 24px; }
+        .btn-danger { background: #ef4444; }
+        .card { background: white; border-radius: 12px; padding: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .textarea-large { width:100%; padding:16px; border:2px solid #d1d5db; border-radius:8px; min-height:160px; resize:vertical; font-family:inherit; line-height:1.6; }
+        .table { width:100%; border-collapse:collapse; background:white; }
+        .table th, .table td { border:1px solid #d1d5db; padding:8px; text-align:left; }
+        .info-tip { background: #dbeafe; border-left: 4px solid #3b82f6; padding:12px; border-radius:4px; margin-top:8px; font-size:0.9rem; color:#1e40af; }
+        .flex { display:flex; gap:12px; flex-wrap:wrap; margin-top:20px; }
+        .hidden { display:none; }
+        .extraction-preview { background:white; border-radius:12px; padding:20px; border:1px solid #e5e7eb; margin-bottom:20px; }
+        .muted { color:#6b7280; font-size:0.9rem; }
+        .small { font-size:0.85rem; }
+        .remove-btn { background:#ef4444; color:white; padding:6px 10px; border-radius:6px; border:none; cursor:pointer; }
+        .add-btn { background:#3b82f6; color:white; padding:8px 12px; border-radius:8px; border:none; cursor:pointer; }
+        .step-indicator { display:flex; justify-content:center; gap:8px; margin:20px 0; flex-wrap:wrap; }
+        .step { padding:8px 16px; background:#e5e7eb; border-radius:20px; font-size:0.875rem; font-weight:500; color:#6b7280; }
+        .step.active { background:#10b981; color:white; }
+        .loading { text-align:center; padding:40px; color:#6b7280; }
+        .spinner { border:4px solid #f3f4f6; border-top:4px solid #10b981; border-radius:50%; width:50px; height:50px; animation:spin 1s linear infinite; margin:20px auto; }
+        @keyframes spin { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+        input[type="text"], input[type="number"], select { width:100%; padding:8px; border:1px solid #d1d5db; border-radius:6px; }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    <div class="footer">
+        🎬 Shot List AI Generator v5.0 • Creado por <strong>Andres Santiago</strong>
+    </div>
+
+    <script>
+    // pdf.js worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // Robust jsPDF constructor detection
+    const jspdfGlobal = window.jspdf || window.jsPDF || null;
+    const jsPDFCtor = jspdfGlobal && (jspdfGlobal.jsPDF || jspdfGlobal) ? (jspdfGlobal.jsPDF || jspdfGlobal) : null;
+
+    // state
+    let uploadedPdfName = '';
+    let extractedVideos = [];
+    let currentVideo = null;
+    let shots = [];
+    let videoContext = '';
+    let videoDetails = {};
+
+    // store last raw text globally so "Revisar extracción" always has it
+    window.__lastExtractedText = '';
+
+    function extractShortTitle(fullTitle) {
+        if (!fullTitle) return '';
+        if (fullTitle.includes('Mensaje Principal:')) {
+            const beforeMessage = fullTitle.split('Mensaje Principal:')[0].trim();
+            return beforeMessage.replace(/^
+\d+\.\s*/, '').trim();
+        }
+        const words = fullTitle.split(' ');
+        if (words.length > 10) return words.slice(0,10).join(' ') + '...';
+        return fullTitle;
+    }
+
+    /* Robust parse from previously provided version */
+    function parseVideosFromText(text) {
+        const videos = [];
+        const rawLines = (text || '').split(/\r?\n/).map(l => l.replace(/\u00A0/g,' ').replace(/\s+/g,' ').trim());
+        const lines = rawLines.filter(l => l && !/^pagina\s+\d+/i.test(l) && !/^page\s+\d+/i.test(l));
+
+        function detectPlatform(context) {
+            context = (context || '').toLowerCase();
+            if (context.match(/\btiktok\b|\btik\s*tok\b/)) return 'TikTok';
+            if (context.match(/\binstagram\b|\big\b|\breels\b/)) return 'Instagram';
+            if (context.match(/\byoutube\b/)) return 'YouTube';
+            if (context.match(/\bfacebook\b|\bfb\b/)) return 'Facebook';
+            return null;
+        }
+        function detectShots(context) {
+            context = (context || '').toLowerCase();
+            let m = context.match(/\((\d{1,3})\s*(shots?|tomas?|takes?)?\)/i);
+            if (m) return parseInt(m[1],10);
+            m = context.match(/\bshots?:\s*(\d{1,3})\b/i); if (m) return parseInt(m[1],10);
+            m = context.match(/\b(\d{1,3})\s*(shots|tomas|takes?)\b/i); if (m) return parseInt(m[1],10);
+            m = context.match(/\b(\d{1,2})x\b/); if (m) return parseInt(m[1],10);
+            m = context.match(/\((\d{1,3})\)/); if (m) return parseInt(m[1],10);
+            return null;
+        }
+        function isLikelyTitle(line) {
+            if (!line || line.length < 10) return false;
+            if (line.match(/^(duraci[oó]n|locaci[oó]n|plataforma|talento|productos?|tono|proyecto|p[aá]gina|total|shots?)\b/i)) return false;
+            if (line.split(' ').length >= 4) return true;
+            if (line === line.toUpperCase() && line.split(' ').length >= 2) return true;
+            return false;
+        }
+
+        for (let i = 0; i < lines.length; i++) {
+            let line = lines[i];
+
+            let numbered = line.match(/^\s*(\d{1,3})[\.\)]\s*(.+)$/);
+            if (numbered && numbered[2] && numbered[2].length > 5) {
+                const fullTitle = numbered[2].trim();
+                const contextWindow = [lines[i-2]||'', lines[i-1]||'', lines[i]||'', lines[i+1]||'', lines[i+2]||''].join(' ');
+                const platform = detectPlatform(contextWindow) || detectPlatform(fullTitle) || 'Facebook';
+                const shots = detectShots(contextWindow) || detectShots(fullTitle) || 10;
+                const shortTitle = extractShortTitle(fullTitle);
+                if (!videos.length || videos[videos.length-1].fullTitle !== fullTitle) {
+                    videos.push({ id: videos.length+1, title: shortTitle, fullTitle, platform, shots });
+                }
+                continue;
+            }
+
+            let labeled = line.match(/^(?:t[ií]tulo|video|v[ií]deo|clip)[:\-\s]+(.+)$/i);
+            if (labeled && labeled[1] && labeled[1].length > 5) {
+                const fullTitle = labeled[1].trim();
+                const contextWindow = [lines[i-1]||'', lines[i]||'', lines[i+1]||'', lines[i+2]||''].join(' ');
+                const platform = detectPlatform(contextWindow) || detectPlatform(fullTitle) || 'Facebook';
+                const shots = detectShots(contextWindow) || detectShots(fullTitle) || 10;
+                const shortTitle = extractShortTitle(fullTitle);
+                if (!videos.length || videos[videos.length-1].fullTitle !== fullTitle) {
+                    videos.push({ id: videos.length+1, title: shortTitle, fullTitle, platform, shots });
+                }
+                continue;
+            }
+
+            if (isLikelyTitle(line)) {
+                const context = [lines[i-1]||'', line, lines[i+1]||'', lines[i+2]||''].join(' ');
+                const platform = detectPlatform(context);
+                const shots = detectShots(context);
+                if (platform || shots) {
+                    const fullTitle = line;
+                    const shortTitle = extractShortTitle(fullTitle);
+                    if (!videos.length || videos[videos.length-1].fullTitle !== fullTitle) {
+                        videos.push({ id: videos.length+1, title: shortTitle, fullTitle, platform: platform||'Facebook', shots: shots||10 });
+                    }
+                    continue;
+                }
+                if (line.split(' ').length >= 6) {
+                    const context2 = [line, lines[i+1]||'', lines[i+2]||''].join(' ');
+                    const platform2 = detectPlatform(context2);
+                    const shots2 = detectShots(context2);
+                    if (platform2 || shots2 || (lines[i+1] && lines[i+1].match(/\b(locaci[oó]n|duraci[oó]n|plataforma|shots?)\b/i))) {
+                        const fullTitle = line;
+                        const shortTitle = extractShortTitle(fullTitle);
+                        if (!videos.length || videos[videos.length-1].fullTitle !== fullTitle) {
+                            videos.push({ id: videos.length+1, title: shortTitle, fullTitle, platform: platform2||'Facebook', shots: shots2||10 });
+                        }
+                        continue;
+                    }
+                }
+            }
+
+            let inline = line.match(/^(.+?)\s*[-–—]\s*(tik ?tok|instagram|insta|youtube|facebook|fb)\b.*?(\((\d{1,3})\))?/i);
+            if (inline && inline[1]) {
+                const fullTitle = inline[1].trim() + (inline[3] ? (' ' + inline[3]) : '');
+                const platform = (inline[2] || '').toLowerCase().includes('tiktok') ? 'TikTok' :
+                                 (inline[2] || '').toLowerCase().includes('insta') ? 'Instagram' :
+                                 (inline[2] || '').toLowerCase().includes('youtube') ? 'YouTube' : 'Facebook';
+                let shots = null;
+                if (inline[4]) shots = parseInt(inline[4],10);
+                const shortTitle = extractShortTitle(fullTitle);
+                if (!videos.length || videos[videos.length-1].fullTitle !== fullTitle) {
+                    videos.push({ id: videos.length+1, title: shortTitle, fullTitle, platform, shots: shots||10 });
+                }
+                continue;
+            }
+        }
+
+        if (videos.length === 0) {
+            for (let i = 0; i < lines.length; i++) {
+                const block = [lines[i], lines[i+1]||'', lines[i+2]||''].join(' ');
+                if (block.length < 10) continue;
+                const platform = detectPlatform(block);
+                const shots = detectShots(block);
+                let fullTitle = null;
+                const dashMatch = block.match(/^(.{6,120}?)(?:\s*[-–—]\s*(tik|instagram|youtube|facebook|fb))/i);
+                if (dashMatch) fullTitle = dashMatch[1].trim();
+                else if (isLikelyTitle(lines[i])) fullTitle = lines[i];
+                if (fullTitle) {
+                    const shortTitle = extractShortTitle(fullTitle);
+                    if (!videos.length || videos[videos.length-1].fullTitle !== fullTitle) {
+                        videos.push({ id: videos.length+1, title: shortTitle, fullTitle, platform: platform||'Facebook', shots: shots||10 });
+                    }
+                }
+            }
+        }
+
+        // simple dedupe by inclusion
+        const unique = [];
+        for (const v of videos) {
+            const a = (v.fullTitle||'').toLowerCase();
+            const exists = unique.find(u => {
+                const b = (u.fullTitle||'').toLowerCase();
+                return a === b || a.includes(b) || b.includes(a);
+            });
+            if (!exists) unique.push(v);
+        }
+        unique.forEach((v, idx) => { v.id = idx+1; if (!v.title) v.title = extractShortTitle(v.fullTitle || 'Video '+(idx+1)); if (!v.platform) v.platform = 'Facebook'; if (!v.shots) v.shots = 10; });
+        console.debug('parseVideosFromText -> lines:', lines.length, 'videosFound:', unique.length);
+        return unique;
+    }
+
+    function createDefaultVideos() {
+        return [
+            { id:1, title:'Haz tu Thanksgiving más fácil', fullTitle:'Haz tu Thanksgiving más fácil - Video completo', platform:'TikTok', shots:10 },
+            { id:2, title:'Budget Gift Options', fullTitle:'Budget Gift Options - Video completo', platform:'TikTok', shots:9 },
+            { id:3, title:'Tres regalos en un empaque', fullTitle:'Tres regalos en un empaque - Video completo', platform:'TikTok', shots:8 },
+            { id:4, title:'Anuncio de Doorbuster', fullTitle:'Anuncio de Doorbuster - Video completo', platform:'TikTok', shots:7 },
+            { id:5, title:"Trend: Sam'sclub-aholic", fullTitle:"Trend: Sam'sclub-aholic - Video completo", platform:'TikTok', shots:10 },
+            { id:6, title:'New Toys Run Through', fullTitle:'New Toys Run Through - Video completo', platform:'TikTok', shots:12 },
+            { id:7, title:'Host Like a Pro', fullTitle:'Host Like a Pro - Video completo', platform:'Instagram', shots:10 }
+        ];
+    }
+
+    /* ---------------- Upload / Verification flow ---------------- */
+    function showUpload() {
+        const html = `
+            <div class="container">
+                <div class="header">
+                    <h1>🎬 Shot List AI Generator</h1>
+                    <p>Sistema Profesional de Shot Lists con AI</p>
+                </div>
+
+                <div class="step-indicator">
+                    <span class="step active">1. Subir PDF</span>
+                    <span class="step">2. Verificación</span>
+                    <span class="step">3. Catálogo</span>
+                </div>
+
+                <div class="card">
+                    <h2 style="font-size:1.6rem; margin-bottom:12px;">📄 Sube el PDF con la información de tus videos</h2>
+                    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                        <div class="upload-icon">📤</div>
+                        <h3>Click para subir o arrastra tu PDF aquí</h3>
+                        <p class="muted">Formato: PDF • Máximo: 10MB</p>
+                    </div>
+                    <input type="file" id="fileInput" accept=".pdf" style="display:none;" onchange="handleFileUpload(event)"/>
+                    <div class="info-tip">
+                        💡 El PDF debe contener título, plataforma y número de shots (si está disponible). Si algo falla, revisa el texto extraído en la siguiente pantalla.
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('app').innerHTML = html;
+
+        const uploadZone = document.getElementById('uploadZone');
+        uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file && file.type === 'application/pdf') processFile(file);
+            else alert('Por favor arrastra un archivo PDF.');
+        });
+    }
+
+    async function handleFileUpload(event) {
+        const file = event.target.files[0];
+        if (file) await processFile(file);
+    }
+
+    async function processFile(file) {
+        uploadedPdfName = file.name;
+        document.getElementById('app').innerHTML = `
+            <div class="container"><div class="card"><div class="loading"><div class="spinner"></div><h3>Procesando PDF...</h3><p class="muted">Extrayendo texto del PDF</p></div></div></div>
+        `;
+        try {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument(arrayBuffer).promise;
+            let fullText = '';
+            console.info('PDF pages:', pdf.numPages);
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const textContent = await page.getTextContent();
+                const pageText = textContent.items.map(item => item.str).join(' ');
+                fullText += pageText + '\n';
+            }
+            // store last extracted text globally so user can reopen verification
+            window.__lastExtractedText = fullText;
+            showExtractionPreview(fullText);
+        } catch (err) {
+            console.error('Error processing PDF:', err);
+            alert('Error al procesar el PDF. Intenta con otro archivo.');
+            showUpload();
+        }
+    }
+
+    function showExtractionPreview(fullText) {
+        const detected = parseVideosFromText(fullText);
+        // store temporarily
+        window.__detectedTemp = detected.slice();
+
+        let html = `
+            <div class="container">
+                <div class="header"><h1>🔎 Revisión de extracción</h1><p>Verifica el texto extraído y los videos detectados</p></div>
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <div>
+                            <p class="muted"><strong>Archivo:</strong> ${uploadedPdfName}</p>
+                            <p class="muted"><strong>Videos detectados:</strong> ${detected.length}</p>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-secondary" onclick="showUpload()">← Subir otro PDF</button>
+                        </div>
+                    </div>
+
+                    <div class="extraction-preview" style="margin-top:16px;">
+                        <h3 style="margin-bottom:8px;">Texto extraído (puedes editar antes de re-parsar)</h3>
+                        <textarea id="rawTextArea" class="textarea-large"></textarea>
+                        <div class="muted small" style="margin-top:8px;">(Si el texto está mal formateado puedes editarlo aquí y luego presionar "Re-parsar")</div>
+                        <div style="margin-top:12px;">
+                            <button class="btn" onclick="reparseFromTextarea()">🔁 Re-parsar</button>
+                            <button class="add-btn" onclick="addManualDetectedVideo()">＋ Agregar video manual</button>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:18px;">
+                        <h3>Videos detectados (edítalos si es necesario)</h3>
+                        <table class="table">
+                            <thead>
+                                <tr><th>#</th><th>Título</th><th>Plataforma</th><th>Shots</th><th>Acciones</th></tr>
+                            </thead>
+                            <tbody id="detectedTableBody">
+        `;
+
+        detected.forEach((v, idx) => {
+            html += `
+                <tr id="detRow${idx}">
+                    <td style="width:40px;">${idx+1}</td>
+                    <td><input type="text" id="det_title_${idx}" value="${escapeAttr(v.fullTitle)}" /></td>
+                    <td><input type="text" id="det_platform_${idx}" value="${escapeAttr(v.platform)}" /></td>
+                    <td style="width:120px;"><input type="number" id="det_shots_${idx}" value="${escapeAttr(v.shots)}" min="1" /></td>
+                    <td><button class="remove-btn" onclick="removeDetected(${idx})">Eliminar</button></td>
+                </tr>
+            `;
+        });
+
+        html += `
+                            </tbody>
+                        </table>
+
+                        <div class="flex" style="margin-top:16px;">
+                            <button class="btn btn-secondary" onclick="showUpload()">← Volver</button>
+                            <button class="btn" onclick="confirmDetectedVideos()">✅ Confirmar y usar estos videos</button>
+                        </div>
+                        <div style="margin-top:12px;" class="muted small">Si faltan videos o están incorrectos, edítalos aquí antes de continuar.</div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('app').innerHTML = html;
+        // set textarea value after render to preserve original text
+        const ta = document.getElementById('rawTextArea');
+        if (ta) ta.value = fullText || window.__lastExtractedText || '';
+    }
+
+    function reparseFromTextarea() {
+        const txt = document.getElementById('rawTextArea').value;
+        const newDetected = parseVideosFromText(txt);
+        window.__detectedTemp = newDetected.slice();
+        // re-open preview with updated detection
+        showExtractionPreview(txt);
+    }
+
+    function addManualDetectedVideo() {
+        const title = prompt('Título del video (obligatorio):');
+        if (!title) return;
+        const platform = prompt('Plataforma (TikTok/Instagram/YouTube/Facebook):', 'TikTok') || 'TikTok';
+        const shots = parseInt(prompt('Número de shots', '8'), 10) || 8;
+        const arr = window.__detectedTemp || [];
+        arr.push({ id: arr.length+1, title: extractShortTitle(title), fullTitle: title, platform, shots });
+        window.__detectedTemp = arr;
+        showExtractionPreview(document.getElementById('rawTextArea') ? document.getElementById('rawTextArea').value : window.__lastExtractedText);
+    }
+
+    function removeDetected(idx) {
+        const arr = window.__detectedTemp || [];
+        if (!arr[idx]) return;
+        arr.splice(idx,1);
+        window.__detectedTemp = arr;
+        showExtractionPreview(document.getElementById('rawTextArea') ? document.getElementById('rawTextArea').value : window.__lastExtractedText);
+    }
+
+    function confirmDetectedVideos() {
+        const arr = window.__detectedTemp || [];
+        const final = [];
+        for (let i = 0; i < arr.length; i++) {
+            const titleEl = document.getElementById('det_title_' + i);
+            const platformEl = document.getElementById('det_platform_' + i);
+            const shotsEl = document.getElementById('det_shots_' + i);
+            if (!titleEl) continue;
+            const fullTitle = titleEl.value.trim();
+            if (!fullTitle) continue;
+            const platform = (platformEl && platformEl.value.trim()) || 'Facebook';
+            const shotsNum = (shotsEl && parseInt(shotsEl.value,10)) || 10;
+            final.push({ id: final.length+1, title: extractShortTitle(fullTitle), fullTitle, platform, shots: shotsNum });
+        }
+        if (final.length === 0) {
+            if (!confirm('No hay videos confirmados. ¿Quieres usar configuración por defecto?')) return;
+            extractedVideos = createDefaultVideos();
+        } else {
+            extractedVideos = final;
+        }
+        console.debug('User confirmed videos:', extractedVideos);
+        showPdfPreview();
+    }
+
+    function showPdfPreview() {
+        const html = `
+            <div class="container">
+                <div class="header">
+                    <h1>🎬 Shot List AI Generator</h1>
+                    <p>PDF Procesado — Lista confirmada</p>
+                </div>
+
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <p class="muted"><strong>Archivo:</strong> ${uploadedPdfName}</p>
+                            <p class="muted"><strong>Videos encontrados:</strong> ${extractedVideos.length}</p>
+                        </div>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-secondary" onclick="showExtractionPreview(window.__lastExtractedText || '')">🔎 Revisar extracción</button>
+                            <button class="btn" onclick="showCatalog()">Ver Catálogo →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('app').innerHTML = html;
+    }
+
+    function showCatalog() {
+        let html = `
+            <div class="container">
+                <div class="header"><h1>📋 Catálogo de Videos</h1><p>Selecciona el video para ver sus detalles</p></div>
+                <div class="card" style="margin-bottom:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <p class="muted"><strong>Fuente:</strong> ${uploadedPdfName}</p>
+                            <p class="muted"><strong>Total de videos:</strong> ${extractedVideos.length}</p>
+                        </div>
+                        <div>
+                            <button class="btn btn-secondary" onclick="showUpload()">📄 Cambiar PDF</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="video-list">
+        `;
+        extractedVideos.forEach((v, idx) => {
+            html += `
+                <div class="video-item" onclick="selectVideo(${v.id})">
+                    <span class="video-number">${idx+1}.</span>
+                    <span class="video-title">${v.title}</span>
+                    <button class="btn" onclick="selectVideo(${v.id}); event.stopPropagation();">Seleccionar →</button>
+                </div>
+            `;
+        });
+        html += `</div></div>`;
+        document.getElementById('app').innerHTML = html;
+    }
+
+    function selectVideo(videoId) {
+        currentVideo = extractedVideos.find(v => v.id === videoId) || extractedVideos[0];
+        showVideoDetails();
+    }
+
+    function showVideoDetails() {
+        const html = `
+            <div class="container">
+                <div class="header"><h1>📝 Detalles del Video</h1><p>Revisa la información y continúa</p></div>
+                <div class="video-detail-card card">
+                    <h2 style="font-size:2rem;">${currentVideo.title}</h2>
+                    <div class="detail-row" style="display:flex;padding:12px 0;border-bottom:1px solid #e5e7eb;">
+                        <span style="min-width:150px;font-weight:bold;color:#6b7280;">Plataforma:</span>
+                        <span style="color:#1f2937;"><span class="muted badge">${currentVideo.platform}</span></span>
+                    </div>
+                    <div class="detail-row" style="display:flex;padding:12px 0;border-bottom:1px solid #e5e7eb;">
+                        <span style="min-width:150px;font-weight:bold;color:#6b7280;">Número de Shots:</span>
+                        <span style="color:#1f2937;">${currentVideo.shots} shots</span>
+                    </div>
+                    <div style="margin-top:20px;" class="flex">
+                        <button class="btn btn-secondary" onclick="showCatalog()">← Volver al Catálogo</button>
+                        <button class="btn" onclick="showContext()" style="flex:1;">Continuar al Contexto →</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('app').innerHTML = html;
+    }
+
+    function showContext() {
+        const html = `
+            <div class="container">
+                <div class="header"><h1>💬 Contexto del Video</h1><p>Explica tu visión creativa</p></div>
+                <div class="card">
+                    <h2 style="font-size:2rem;">${currentVideo.title}</h2>
+                    <p class="muted"><strong>${currentVideo.platform}</strong> • ${currentVideo.shots} shots</p>
+                    <div class="form-group">
+                        <label class="label">📝 Contexto del Video:</label>
+                        <textarea class="textarea-large" id="contexto" placeholder="Describe aquí...">${videoContext || ''}</textarea>
+                    </div>
+                    <div class="flex">
+                        <button class="btn btn-secondary" onclick="showVideoDetails()">← Ver Detalles</button>
+                        <button class="btn" onclick="saveContextAndContinue()" style="flex:1;">Continuar a Especificaciones →</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('app').innerHTML = html;
+    }
+
+    function saveContextAndContinue() {
+        const ta = document.getElementById('contexto');
+        videoContext = ta ? ta.value : videoContext;
+        showQuestions();
+    }
+
+    function showQuestions() {
+        const html = `
+            <div class="container">
+                <div class="header"><h1>🎥 Especificaciones Técnicas</h1><p>Detalles de producción</p></div>
+                <div class="card">
+                    <h2>${currentVideo.title}</h2>
+                    <p class="muted"><strong>${currentVideo.platform}</strong> • ${currentVideo.shots} shots</p>
+                    <div class="form-group"><label class="label">Formato del Video:</label>
+                        <select class="select" id="formato">
+                            <option>Vertical 9:16 (TikTok/Reels)</option>
+                            <option>Cuadrado 1:1 (Instagram Feed)</option>
+                            <option>Horizontal 16:9 (Facebook/YouTube)</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label class="label">Duración estimada:</label><input class="input" id="duracion" placeholder="Ej: 30-45 segundos"></div>
+                    <div class="form-group"><label class="label">Locación:</label><input class="input" id="locacion" placeholder="Ej: Sam's Club Bayamón"></div>
+                    <div class="form-group"><label class="label">Talento:</label><input class="input" id="talento" placeholder="Ej: María"></div>
+                    <div class="form-group"><label class="label">Productos destacados:</label><input class="input" id="productos" placeholder="Ej: Scan & Go"></div>
+                    <div class="form-group"><label class="label">Tono del video:</label>
+                        <select class="select" id="tono">
+                            <option>Festivo y alegre</option>
+                            <option>Cercano y auténtico</option>
+                            <option>Aspiracional y elegante</option>
+                            <option>Energético y dinámico</option>
+                            <option>Tutorial/Educativo</option>
+                            <option>Casual y hogareño</option>
+                        </select>
+                    </div>
+                    <div class="flex">
+                        <button class="btn btn-secondary" onclick="showContext()">← Editar Contexto</button>
+                        <button class="btn" onclick="generateShots()" style="flex:1;">✨ Generar Shot List</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('app').innerHTML = html;
+    }
+
+    function generateShots() {
+        videoDetails = {
+            formato: document.getElementById('formato').value,
+            duracion: document.getElementById('duracion').value,
+            locacion: document.getElementById('locacion').value,
+            talento: document.getElementById('talento').value,
+            productos: document.getElementById('productos').value,
+            tono: document.getElementById('tono').value
+        };
+        shots = [];
+        for (let i = 1; i <= currentVideo.shots; i++) shots.push({ num: i, accion:'', camara:'', plano:'', luz:'', direccion:'' });
+        showEditor();
+    }
+
+    function showEditor() {
+        let html = `
+            <div class="container">
+                <div class="header"><h1>🎬 Editor de Shot List</h1><p>Completa y exporta tu Shot List</p></div>
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <h2>${currentVideo.title}</h2>
+                            <p class="muted"><strong>${currentVideo.platform}</strong> • ${currentVideo.shots} shots</p>
+                        </div>
+                        <div style="display:flex; gap:12px;">
+                            <button class="btn" onclick="autoFillAll()">✨ Auto-Completar Todo</button>
+                            <button class="btn btn-danger" onclick="generatePDF()">📄 Generar PDF</button>
+                        </div>
+                    </div>
+                    ${videoContext ? `<div style="background:#f0fdf4;padding:12px;margin-top:12px;border-left:4px solid #10b981;"><strong>Contexto:</strong><p class="muted">${videoContext}</p></div>` : ''}
+                    <div class="table-container" style="margin-top:12px;">
+                        <table class="table">
+                            <thead><tr><th>#</th><th>Acción</th><th>Cámara</th><th style="width:150px;">Plano</th><th>Iluminación</th><th>Dirección</th><th>AI</th></tr></thead>
+                            <tbody id="shotsTable">`;
+        shots.forEach((shot, idx) => {
+            html += `
+                <tr>
+                    <td style="text-align:center;"><strong>${shot.num}</strong></td>
+                    <td><textarea class="textarea" id="accion${idx}">${shot.accion}</textarea></td>
+                    <td><textarea class="textarea" id="camara${idx}">${shot.camara}</textarea></td>
+                    <td><select class="select" id="plano${idx}"><option value="">Selecciona...</option><option>WS (Wide Shot)</option><option>MS (Medium Shot)</option><option>CU (Close Up)</option><option>ECU (Extreme Close Up)</option><option>Top Down (Cenital)</option></select></td>
+                    <td><textarea class="textarea" id="luz${idx}">${shot.luz}</textarea></td>
+                    <td><textarea class="textarea" id="direccion${idx}">${shot.direccion}</textarea></td>
+                    <td style="text-align:center;"><button class="btn" onclick="autoFillShot(${idx})">✨ Fill</button></td>
+                </tr>
+            `;
+        });
+        html += `</tbody></table></div>
+                <div class="flex" style="margin-top:16px; justify-content:center;">
+                    <button class="btn btn-secondary" onclick="showQuestions()">← Editar Especificaciones</button>
+                    <button class="btn btn-secondary" onclick="showContext()">💬 Editar Contexto</button>
+                    <button class="btn btn-secondary" onclick="showCatalog()">📋 Volver al Catálogo</button>
+                </div>
+                </div></div>`;
+        document.getElementById('app').innerHTML = html;
+
+        // restore selects if shots had plano values
+        shots.forEach((shot, idx) => {
+            if (shot.plano) {
+                const select = document.getElementById('plano' + idx);
+                if (select) {
+                    for (let i=0;i<select.options.length;i++) {
+                        if (select.options[i].text === shot.plano) { select.selectedIndex = i; break; }
+                    }
+                }
+            }
+        });
+    }
+
+    function autoFillShot(idx) {
+        const a = document.getElementById('accion'+idx);
+        const c = document.getElementById('camara'+idx);
+        const p = document.getElementById('plano'+idx);
+        const l = document.getElementById('luz'+idx);
+        const d = document.getElementById('direccion'+idx);
+        if (a) a.value = 'Talento interactúa con producto de forma natural y clara';
+        if (c) c.value = 'Gimbal fluido, paneo suave';
+        if (p) {
+            for (let i=0;i<p.options.length;i++) if (p.options[i].text.includes('MS')) { p.selectedIndex = i; break; }
+        }
+        if (l) l.value = 'Luz natural + relleno con reflector';
+        if (d) d.value = 'Capturar emoción auténtica, cortar cuando finalice acción';
+    }
+
+    async function autoFillAll() {
+        for (let i = 0; i < shots.length; i++) {
+            autoFillShot(i);
+            await new Promise(r => setTimeout(r, 80));
+        }
+        alert('Autocompletado local completado.');
+    }
+
+    function generatePDF() {
+        // ensure jsPDF is available
+        const JsPDF = jsPDFCtor || (window.jspdf && window.jspdf.jsPDF) || (window.jsPDF ? window.jsPDF : null);
+        if (!JsPDF) { alert('jsPDF no está cargado. Revisa la importación de jspdf en el <script>.'); return; }
+
+        // read latest values from DOM
+        for (let i=0;i<shots.length;i++) {
+            const a = document.getElementById('accion'+i);
+            const c = document.getElementById('camara'+i);
+            const p = document.getElementById('plano'+i);
+            const l = document.getElementById('luz'+i);
+            const d = document.getElementById('direccion'+i);
+            shots[i].accion = a ? a.value.trim() : shots[i].accion;
+            shots[i].camara = c ? c.value.trim() : shots[i].camara;
+            shots[i].plano = p ? (p.value || p.options[p.selectedIndex].text) : shots[i].plano;
+            shots[i].luz = l ? l.value.trim() : shots[i].luz;
+            shots[i].direccion = d ? d.value.trim() : shots[i].direccion;
+        }
+
+        const doc = new JsPDF('p','mm','a4');
+        let y = 20;
+        doc.setFontSize(18);
+        doc.setFont(undefined,'bold');
+        doc.text('SHOT LIST PROFESIONAL', 105, y, { align:'center' }); y+=10;
+        doc.setFontSize(14);
+        const titleLines = doc.splitTextToSize(currentVideo.title, 180);
+        titleLines.forEach(line => { doc.text(line, 105, y, { align:'center' }); y+=7; }); y+=5;
+        doc.setFontSize(10);
+        doc.setFont(undefined,'normal');
+        doc.text('Proyecto: Campana Navidad 2025 - Sam\'s Club', 15, y); y+=6;
+        doc.text('Plataforma: ' + (currentVideo.platform||''), 15, y); y+=6;
+        doc.text('Total Shots: ' + (currentVideo.shots||shots.length), 15, y); y+=6;
+        doc.text('Fuente: ' + (uploadedPdfName||'N/A'), 15, y); y+=10;
+
+        if (videoContext) {
+            doc.setFont(undefined,'bold'); doc.text('CONTEXTO:', 15, y); y+=6;
+            doc.setFont(undefined,'normal');
+            const ctxLines = doc.splitTextToSize(videoContext, 180);
+            ctxLines.forEach(line => { if (y>270){doc.addPage(); y=20;} doc.text(line, 15, y); y+=5; }); y+=6;
+        }
+
+        shots.forEach((s, idx) => {
+            if (y > 250) { doc.addPage(); y = 20; }
+            doc.setFont(undefined,'bold'); doc.setFontSize(12); doc.text('SHOT #' + s.num, 15, y); y+=8;
+            doc.setFontSize(9);
+            doc.setFont(undefined,'bold'); doc.text('Accion:',15,y); y+=5;
+            doc.setFont(undefined,'normal'); const accionLines = doc.splitTextToSize(s.accion||'(Por completar)',180); accionLines.forEach(l=>{ if (y>280){doc.addPage(); y=20;} doc.text(l,15,y); y+=4; }); y+=2;
+            doc.setFont(undefined,'bold'); doc.text('Camara:',15,y); y+=5;
+            doc.setFont(undefined,'normal'); const camLines = doc.splitTextToSize(s.camara||'(Por completar)',180); camLines.forEach(l=>{ if (y>280){doc.addPage(); y=20;} doc.text(l,15,y); y+=4; }); y+=2;
+            doc.setFont(undefined,'bold'); doc.text('Plano:',15,y); doc.setFont(undefined,'normal'); doc.text(s.plano||'(Por completar)',35,y); y+=6;
+            doc.setFont(undefined,'bold'); doc.text('Iluminacion:',15,y); y+=5;
+            doc.setFont(undefined,'normal'); const luzLines = doc.splitTextToSize(s.luz||'(Por completar)',180); luzLines.forEach(l=>{ if (y>280){doc.addPage(); y=20;} doc.text(l,15,y); y+=4; }); y+=2;
+            doc.setFont(undefined,'bold'); doc.text('Direccion:',15,y); y+=5;
+            doc.setFont(undefined,'normal'); const dirLines = doc.splitTextToSize(s.direccion||'(Por completar)',180); dirLines.forEach(l=>{ if (y>280){doc.addPage(); y=20;} doc.text(l,15,y); y+=4; }); y+=8;
+            if (idx < shots.length-1) { doc.setDrawColor(209,213,219); doc.setLineWidth(0.3); doc.line(15,y,195,y); y+=8; }
+        });
+
+        const pages = doc.internal.getNumberOfPages();
+        for (let i=1;i<=pages;i++) {
+            doc.setPage(i);
+            doc.setFontSize(8);
+            doc.setTextColor(107,114,128);
+            doc.text('Shot List AI Generator v5.0 - Creado por Andres Santiago', 105, 290, { align: 'center' });
+            doc.text('Pagina ' + i + ' de ' + pages, 195, 290, { align: 'right' });
+        }
+
+        const safeName = (currentVideo && currentVideo.title) ? currentVideo.title.replace(/[^a-z0-9]/gi,'_') : 'ShotList';
+        doc.save('ShotList_' + safeName + '.pdf');
+    }
+
+    /* utils */
+    function escapeAttr(s) { if (s === undefined || s === null) return ''; return String(s).replace(/"/g,'&quot;').replace(/'/g,"&#39;"); }
+
+    // initial
+    showUpload();
+    </script>
+</body>
+</html>
